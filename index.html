@@ -48,6 +48,9 @@ const WORDS = {
 
 // How many times NO runs away before it disappears for good
 const DODGES_BEFORE_GONE = 15;
+
+// How long "No hemi no available." stays on screen before it fades away too
+const GONE_MESSAGE_SECONDS = 2.2;
 </script>
 
 <style>
@@ -213,6 +216,7 @@ h1 {
 }
 .bubble.moving { transition: left .22s cubic-bezier(.2,.9,.25,1.15), top .22s cubic-bezier(.2,.9,.25,1.15); }
 .bubble.pop { animation: pop .35s cubic-bezier(.2,1.4,.4,1) both; }
+.bubble.gone { opacity: 0; transition: opacity .4s ease; }
 .bubble::before {
   content: ""; position: absolute; top: 50%;
   width: 9px; height: 9px; margin-top: -5px;
@@ -427,7 +431,9 @@ h1 {
   function resetNo() {
     dodges = 0; gone = false;
     bubble.hidden = true;
-    bubble.classList.remove('moving', 'pop');
+    vanishTimers.forEach(clearTimeout);
+    vanishTimers = [];
+    bubble.classList.remove('moving', 'pop', 'gone');
     side = 'r';
     yes.classList.remove('lonely');
     no.classList.remove('gone', 'moving');
@@ -509,26 +515,36 @@ h1 {
     placeBubble(spot.x, spot.y);
   }
 
+  var vanishTimers = [];
   function vanish() {
     gone = true;
     no.classList.add('gone');
-    setTimeout(function () { no.hidden = true; }, 400);
+    vanishTimers.push(setTimeout(function () { no.hidden = true; }, 400));
     yes.classList.add('lonely');
     var wasHidden = bubble.hidden;
     showBubble(WORDS.noGone);
     if (wasHidden) bubble.classList.remove('moving');
     placeBubble(parseFloat(no.style.left), parseFloat(no.style.top));
+    // the message stays a moment, then fades away too
+    vanishTimers.push(setTimeout(function () {
+      bubble.classList.remove('pop');
+      bubble.classList.add('gone');
+      vanishTimers.push(setTimeout(function () {
+        bubble.hidden = true;
+        bubble.classList.remove('gone');
+      }, 450));
+    }, GONE_MESSAGE_SECONDS * 1000));
   }
 
   function active() { return !$('s2').hidden && !no.hidden && !gone; }
 
   window.addEventListener('pointermove', function (e) {
     if (!active() || e.pointerType === 'touch') return;
-    if (nearNo(e.clientX, e.clientY, 110)) dodge(e.clientX, e.clientY);
+    if (nearNo(e.clientX, e.clientY, 40)) dodge(e.clientX, e.clientY);
   });
   window.addEventListener('pointerdown', function (e) {
     if (!active()) return;
-    var pad = e.pointerType === 'touch' ? 150 : 110;
+    var pad = e.pointerType === 'touch' ? 80 : 40;
     if (nearNo(e.clientX, e.clientY, pad)) dodge(e.clientX, e.clientY);
   });
   window.addEventListener('resize', function () {
